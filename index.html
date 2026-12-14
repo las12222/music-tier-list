@@ -293,7 +293,7 @@
     </div>
     <div class="artist-list" id="artist-list"></div>
     <footer>
-      <p>配置はこのページを開いている間だけ残ります。完成したら画像で保存してね。</p>
+      <p>途中経過はこの端末に自動保存されます。完成したら画像で保存してね。</p>
       <p>非公式ファン制作<br />楽曲情報・ジャケット画像：Apple Music / iTunes</p>
     </footer>
   </section>
@@ -341,7 +341,7 @@
     </section>
 
     <footer>
-      <p>配置はこのページを開いている間だけ残ります。完成したら画像で保存してね。</p>
+      <p>途中経過はこの端末に自動保存されます。完成したら画像で保存してね。</p>
       <p>非公式ファン制作<br />楽曲情報・ジャケット画像：Apple Music / iTunes</p>
     </footer>
   </section>
@@ -504,6 +504,38 @@ var state = {
   autoNext: true
 };
 ARTISTS.forEach(function (a) { state.placementsByArtist[a.id] = {}; });
+
+/* 途中経過をこの端末に自動保存する（他の人の端末には影響しない） */
+var STORAGE_KEY = "music-tier-list:v1";
+function loadPlacements() {
+  try {
+    var raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    var saved = JSON.parse(raw);
+    if (!saved || typeof saved !== "object") return;
+    ARTISTS.forEach(function (a) {
+      var validIds = {};
+      a.songs.forEach(function (song) { validIds[song.id] = true; });
+      var entry = saved[a.id];
+      if (!entry || typeof entry !== "object") return;
+      Object.keys(entry).forEach(function (songId) {
+        var p = entry[songId];
+        if (validIds[songId] && p && TIER_NAMES.indexOf(p.tier) !== -1) {
+          state.placementsByArtist[a.id][songId] = {
+            tier: p.tier,
+            position: typeof p.position === "number" ? p.position : 0
+          };
+        }
+      });
+    });
+  } catch (e) { /* 保存データが壊れていても空から始められるようにする */ }
+}
+function savePlacements() {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state.placementsByArtist));
+  } catch (e) { /* プライベートモード等で保存できなくても操作は続けられる */ }
+}
+loadPlacements();
 var byId = {};
 
 function artist() {
@@ -702,6 +734,7 @@ function chooseTier(song, tier) {
   var order = unclassifiedVisible().length > 0 ? unclassifiedVisible() : unclassifiedAll();
   if (tier) placements()[song.id] = { tier: tier, position: Date.now() };
   else delete placements()[song.id];
+  savePlacements();
   render();
   if (tier && wasUnclassified && state.autoNext) {
     var idx = order.findIndex(function (s) { return s.id === song.id; });
@@ -728,6 +761,7 @@ function openReset() {
   root.querySelector("#reset-cancel").addEventListener("click", closeSheet);
   root.querySelector("#reset-do").addEventListener("click", function () {
     state.placementsByArtist[state.currentId] = {};
+    savePlacements();
     render();
     closeSheet();
   });
