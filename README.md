@@ -1,1 +1,1 @@
-# mrs-green-apple-tier-list
+# tier-list
